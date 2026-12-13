@@ -29,8 +29,8 @@ public:
   using const_reverse_iterator = std::reverse_iterator<const_iterator>;
 
 private:
-  T *mData;
   size_type mLen;
+  T *mData;
 
   void swap(Dynarray &other) noexcept {
     std::swap(mData, other.mData);
@@ -38,12 +38,12 @@ private:
   }
 
 public:
-  Dynarray() : mData{nullptr}, mLen{0} {}
+  Dynarray() : mLen{0}, mData{nullptr} {}
 
-  explicit Dynarray(size_type n) : mData{n ? new T[n]() : nullptr}, mLen{n} {}
+  explicit Dynarray(size_type n) : mLen{n}, mData{n ? new T[n]() : nullptr} {}
 
   Dynarray(size_type n, const T &value)
-      : mData{n ? new T[n] : nullptr}, mLen{n} {
+      : mLen{n}, mData{n ? new T[n] : nullptr} {
     if (mLen != 0) {
       std::fill_n(mData, mLen, value);
     }
@@ -54,16 +54,16 @@ public:
                 std::forward_iterator_tag,
                 typename std::iterator_traits<
                     ForwardIter>::iterator_category>>>
-  Dynarray(ForwardIter first, ForwardIter last) : mData{nullptr}, mLen{0} {
-    mLen = static_cast<size_type>(std::distance(first, last));
+  Dynarray(ForwardIter first, ForwardIter last)
+      : mLen{static_cast<size_type>(std::distance(first, last))},
+        mData{mLen ? new T[mLen] : nullptr} {
     if (mLen != 0) {
-      mData = new T[mLen];
       std::copy(first, last, mData);
     }
   }
 
   Dynarray(const Dynarray &other)
-      : mData{other.mLen ? new T[other.mLen] : nullptr}, mLen{other.mLen} {
+      : mLen{other.mLen}, mData{other.mLen ? new T[other.mLen] : nullptr} {
     if (mLen != 0) {
       std::copy(other.mData, other.mData + other.mLen, mData);
     }
@@ -78,9 +78,9 @@ public:
   }
 
   Dynarray(Dynarray &&other) noexcept
-      : mData{other.mData}, mLen{other.mLen} {
-    other.mData = nullptr;
-    other.mLen = 0;
+      : mLen{std::exchange(other.mLen, 0)},
+        mData{std::exchange(other.mData, nullptr)} {
+    // Both members were initialized above; the source is already empty.
   }
 
   Dynarray &operator=(Dynarray &&other) noexcept {
@@ -155,8 +155,8 @@ public:
   }
 
   friend bool operator==(const Dynarray &left, const Dynarray &right) {
-    return left.mLen == right.mLen &&
-           std::equal(left.begin(), left.end(), right.begin());
+    return std::equal(left.begin(), left.end(),
+                      right.begin(), right.end());
   }
 
   friend bool operator!=(const Dynarray &left, const Dynarray &right) {
